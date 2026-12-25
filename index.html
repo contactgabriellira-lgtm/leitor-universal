@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leitor Universal</title>
+<style>
+  :root{
+    --paper:#f3e9d2; --paper2:#eadfc4; --ink:#2b2118; --muted:#7a6a55; --line:#d8c9a8;
+    --brick:#c1442e; --mustard:#e0a526; --teal:#1f7a6d; --navy:#274156; --plum:#7d4a6b; --gray:#6f6a61;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    font-family:Georgia,"Times New Roman",serif; color:var(--ink); min-height:100dvh;
+    background:
+      radial-gradient(600px 300px at 90% -5%, rgba(224,165,38,.28), transparent 60%),
+      radial-gradient(520px 320px at -10% 35%, rgba(31,122,109,.18), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(43,33,24,.025) 0 1px, transparent 1px 5px),
+      linear-gradient(180deg,var(--paper),var(--paper2));
+  }
+  .wrap{max-width:560px; margin:0 auto; padding:26px 18px 34px}
+  header{display:flex; align-items:center; gap:14px; margin:8px 0 24px}
+  .logo{
+    width:56px; height:56px; border-radius:50%; flex:0 0 auto; display:grid; place-items:center;
+    background:var(--brick); border:3px double var(--paper);
+    box-shadow:0 0 0 2px var(--brick), 0 10px 22px rgba(43,33,24,.22);
+  }
+  .logo svg{width:30px; height:30px}
+  h1{font-size:clamp(27px,7vw,36px); margin:0; letter-spacing:.01em; font-weight:700}
+  .hero{
+    border:2px solid var(--ink); border-radius:6px; padding:22px; background:rgba(255,252,242,.72);
+    box-shadow:6px 6px 0 rgba(43,33,24,.85);
+  }
+  .open{
+    display:flex; align-items:center; justify-content:center; gap:10px; width:100%; border:2px solid var(--ink); cursor:pointer;
+    padding:17px 18px; border-radius:6px; font-family:inherit; font-size:18px; font-weight:700; letter-spacing:.02em;
+    color:var(--paper); background:var(--teal); box-shadow:4px 4px 0 var(--ink);
+    transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .open:active{transform:translate(3px,3px); box-shadow:1px 1px 0 var(--ink)}
+  .open svg{width:22px; height:22px}
+  .formats{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:18px}
+  .fmt{border:1.5px solid var(--ink); background:#fffaf0; border-radius:4px; padding:13px 8px; text-align:center; box-shadow:3px 3px 0 rgba(43,33,24,.75)}
+  .fmt .badge{
+    width:46px; height:34px; margin:0 auto; border-radius:3px; display:grid; place-items:center;
+    font-family:"Courier New",monospace; font-weight:700; font-size:13px; letter-spacing:.06em; color:#fffaf0;
+    border:1.5px dashed rgba(255,250,240,.75); outline:1.5px solid var(--ink);
+  }
+  .b-pdf{background:var(--brick)} .b-doc{background:var(--navy)} .b-xls{background:var(--teal)}
+  .b-ppt{background:#d97b26} .b-img{background:var(--plum)} .b-txt{background:var(--gray)}
+  #reader{display:none}
+  .reader-bar{
+    position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:10px; padding:14px 0 12px;
+    background:linear-gradient(180deg, rgba(243,233,210,.97), rgba(243,233,210,.82)); backdrop-filter:blur(8px);
+  }
+  .icon-btn{
+    width:44px; height:44px; border-radius:6px; border:2px solid var(--ink); background:#fffaf0;
+    color:var(--ink); display:grid; place-items:center; cursor:pointer; flex:0 0 auto; box-shadow:3px 3px 0 var(--ink);
+  }
+  .icon-btn:active{transform:translate(2px,2px); box-shadow:1px 1px 0 var(--ink)}
+  .icon-btn svg{width:21px; height:21px}
+  .reader-title{flex:1; min-width:0}
+  .reader-title b{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .reader-title small{color:var(--muted)}
+  .paper{
+    background:#fffdf4; color:var(--ink); border:2px solid var(--ink); border-radius:4px; padding:26px 22px; min-height:55dvh;
+    box-shadow:6px 6px 0 rgba(43,33,24,.8); line-height:1.7; overflow-wrap:anywhere;
+  }
+  .paper pre{white-space:pre-wrap; font-family:"Courier New",monospace; font-size:14px; margin:0}
+  .paper img{max-width:100%; height:auto; border:1.5px solid var(--ink); display:block; margin:0 auto}
+  .paper table{border-collapse:collapse; width:100%; font-size:14px}
+  .paper td,.paper th{border:1px solid var(--line); padding:8px 10px; text-align:left}
+  .paper th{background:var(--paper)}
+  .table-scroll{overflow:auto; -webkit-overflow-scrolling:touch}
+  .notice{border:2px solid var(--ink); background:#fffaf0; border-radius:4px; padding:18px; color:var(--muted); line-height:1.6; box-shadow:5px 5px 0 rgba(43,33,24,.8)}
+  .notice b{color:var(--ink)}
+  @media (max-width:380px){ .formats{grid-template-columns:repeat(2,1fr)} }
+
+
+  .bg-docs{position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:0}
+  .bg-docs span{
+    position:absolute; width:54px; height:68px; opacity:.5;
+    background:
+      linear-gradient(225deg, transparent 0 13px, rgba(43,33,24,.9) 13px 15px, transparent 15px),
+      repeating-linear-gradient(180deg, transparent 0 9px, rgba(43,33,24,.28) 9px 11px, transparent 11px 17px),
+      linear-gradient(180deg,#fffaf0,#f6ecd4);
+    background-position:0 0, 9px 18px, 0 0;
+    background-size:100% 100%, 62% 34px, 100% 100%;
+    background-repeat:no-repeat;
+    border:2px solid rgba(43,33,24,.85);
+    clip-path:polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+    filter:drop-shadow(4px 4px 0 rgba(43,33,24,.28));
+    image-rendering:pixelated;
+    animation:floaty ease-in-out infinite alternate;
+  }
+  .bg-docs span::after{
+    content:attr(data-ext); position:absolute; left:5px; right:5px; bottom:6px; padding:2px 0;
+    text-align:center; color:#fffaf0; background:var(--c,#6f6a61);
+    font-family:"Courier New",monospace; font-weight:700; font-size:11px; letter-spacing:.05em;
+    border:1.5px dashed rgba(255,250,240,.8);
+  }
+  .bg-docs span:nth-child(1){left:5%;  top:12%; --c:var(--brick); animation-duration:5.2s}
+  .bg-docs span:nth-child(2){left:82%; top:9%;  --c:var(--navy);  animation-duration:6.4s; animation-delay:-2s; scale:.82}
+  .bg-docs span:nth-child(3){left:14%; top:58%; --c:var(--teal);  animation-duration:5.8s; animation-delay:-3s; scale:.9}
+  .bg-docs span:nth-child(4){left:86%; top:52%; --c:#d97b26;      animation-duration:6.8s; animation-delay:-1s}
+  .bg-docs span:nth-child(5){left:38%; top:78%; --c:var(--plum);  animation-duration:5.5s; animation-delay:-4s; scale:.78}
+  .bg-docs span:nth-child(6){left:64%; top:84%; --c:var(--gray);  animation-duration:6.1s; animation-delay:-2.6s; scale:.88}
+  .bg-docs span:nth-child(7){left:70%; top:30%; --c:var(--brick); animation-duration:7s;   animation-delay:-5s; scale:.68}
+  .bg-docs span:nth-child(8){left:24%; top:34%; --c:var(--mustard);animation-duration:6.6s;animation-delay:-3.4s; scale:.66}
+  .bg-docs span:nth-child(9){left:50%; top:6%;  --c:var(--teal);  animation-duration:7.4s; animation-delay:-6s; scale:.62}
+  .bg-docs span:nth-child(10){left:4%; top:86%; --c:var(--navy);  animation-duration:6.9s; animation-delay:-4.6s; scale:.72}
+  @keyframes floaty{
+    0%{transform:translate(0,0) rotate(-6deg)}
+    25%{transform:translate(10px,-16px) rotate(3deg)}
+    50%{transform:translate(-6px,-26px) rotate(7deg)}
+    75%{transform:translate(-14px,-10px) rotate(-2deg)}
+    100%{transform:translate(4px,8px) rotate(-8deg)}
+  }
+  .wrap{position:relative; z-index:1}
+  @media (prefers-reduced-motion: reduce){ .bg-docs span{animation:none; opacity:.3} }
+
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+  .tab{font-family:inherit;font-weight:700;font-size:14px;padding:8px 14px;border:2px solid var(--ink);border-radius:4px;background:#fffaf0;color:var(--ink);cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+  .tab.on{background:var(--mustard)}
+  .toolbar{display:flex;gap:8px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
+  .toolbar .info{color:var(--muted);font-size:14px}
+  .pdf-page{margin:0 auto 18px;text-align:center}
+  .pdf-page canvas{max-width:100%;height:auto;border:1.5px solid var(--ink);background:#fff;box-shadow:4px 4px 0 rgba(43,33,24,.7)}
+  .pdf-page figcaption{color:var(--muted);font-size:13px;margin-top:6px}
+  .slide{border:2px solid var(--ink);background:#fffdf4;border-radius:4px;padding:20px;margin:0 0 18px;box-shadow:5px 5px 0 rgba(43,33,24,.75);line-height:1.6}
+  .slide .num{font-family:"Courier New",monospace;font-size:12px;color:var(--muted);letter-spacing:.08em}
+  .slide img{max-width:100%;height:auto;display:block;margin:12px auto;border:1.5px solid var(--ink)}
+  .zip-list{display:flex;flex-direction:column;gap:10px}
+  .zip-item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font-family:inherit;cursor:pointer;border:1.5px solid var(--ink);background:#fffaf0;border-radius:4px;padding:12px 14px;box-shadow:3px 3px 0 rgba(43,33,24,.75);color:var(--ink)}
+  .zip-item b{flex:1;min-width:0;overflow-wrap:anywhere}
+  .zip-item small{color:var(--muted)}
+  .loading{text-align:center;color:var(--muted);padding:40px 10px;font-size:17px}
+  .paper h1,.paper h2,.paper h3{line-height:1.25}
+  .paper img{margin:10px auto}
+  .zoomable{cursor:zoom-in;transition:transform .2s ease}
+  .zoomable.zoomed{cursor:zoom-out;transform:scale(1.8)}
+  audio,video{width:100%}
+  video{border:2px solid var(--ink);background:#000}
+  .trunc{color:var(--muted);font-size:13px;margin-top:10px}
+
+  #bgCanvas{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0}
+  .wrap{position:relative; z-index:1}
+
+  .about-btn{position:fixed;right:18px;bottom:22px;z-index:20;width:46px;height:46px;border-radius:50%;border:2px solid var(--ink);background:#fffaf0;color:var(--ink);
+    font-family:Georgia,serif;font-size:22px;font-style:italic;font-weight:700;cursor:pointer;box-shadow:3px 3px 0 var(--ink);flex:0 0 auto}
+  .about-btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  #about{display:none}
+  .about-card{max-width:100%;overflow:hidden;overflow-wrap:anywhere;border:2px solid var(--ink);border-radius:6px;background:#fffaf0;padding:24px 22px;box-shadow:6px 6px 0 rgba(43,33,24,.85);line-height:1.65}
+  .about-card h2{margin:0 0 14px;font-size:26px}
+  .about-card h3{margin:22px 0 8px;font-size:18px}
+  .about-card p{margin:0 0 12px;color:#4a3d2e}
+  .about-card a{color:var(--teal);font-weight:700;overflow-wrap:anywhere;word-break:break-word;font-size:15px}
+  .creator{display:flex;min-width:0;overflow:hidden;align-items:center;gap:14px;border:1.5px solid var(--ink);background:#fffaf0;border-radius:6px;padding:14px;box-shadow:3px 3px 0 rgba(43,33,24,.75)}
+  .creator .avatar{width:52px;height:52px;border-radius:50%;background:var(--brick);color:#fffaf0;display:grid;place-items:center;
+    font-weight:700;font-size:20px;border:3px double #fffaf0;box-shadow:0 0 0 2px var(--brick);flex:0 0 auto}
+  .creator b{display:block}
+  .creator small{color:var(--muted)}
+</style>
+</head>
+<body>
+<canvas id="bgCanvas" aria-hidden="true"></canvas>
+<div class="wrap" id="home">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    </div>
+    <div><h1>Leitor Universal</h1></div>
+  <button class="about-btn" id="aboutBtn" type="button" aria-label="Sobre o aplicativo">i</button>
+  </header>
+  <div class="hero">
+    <button class="open" id="openBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      Abrir documento
+    </button>
+    <input type="file" id="fileInput" hidden>
+    <div class="formats" aria-label="Tipos de documento">
+      <div class="fmt"><div class="badge b-pdf">PDF</div></div>
+      <div class="fmt"><div class="badge b-doc">DOC</div></div>
+      <div class="fmt"><div class="badge b-xls">XLS</div></div>
+      <div class="fmt"><div class="badge b-ppt">PPT</div></div>
+      <div class="fmt"><div class="badge b-img">IMG</div></div>
+      <div class="fmt"><div class="badge b-txt">TXT</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap" id="reader">
+  <div class="reader-bar">
+    <button class="icon-btn" id="backBtn" type="button" aria-label="Voltar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+    </button>
+    <div class="reader-title"><b id="readerName">Documento</b><small id="readerMeta"></small></div>
+    <button class="icon-btn" id="shareBtn" type="button" aria-label="Compartilhar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+    </button>
+  </div>
+  <div id="readerBody"></div>
+</div>
+
+<script src="lib/jszip.min.js"></script>
+<script src="lib/mammoth.browser.min.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const home = $('#home'), reader = $('#reader'), input = $('#fileInput'), body = $('#readerBody');
+let currentFile = null;
+const stack = [];           // pilha de navegação (ZIP -> arquivo interno)
+let objectUrls = [];        // URLs temporárias da leitura atual, revogadas ao sair
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
+
+function trackUrl(u){ objectUrls.push(u); return u; }
+function releaseUrls(){ objectUrls.forEach(u => { try{ URL.revokeObjectURL(u); }catch(e){} }); objectUrls = []; }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function extOf(name){ const m = /\.([a-z0-9]+)$/i.exec(name||''); return m ? m[1].toLowerCase() : ''; }
+function fmtSize(b){
+  if(b < 1024) return b + ' B';
+  if(b < 1024*1024) return (b/1024).toFixed(0) + ' KB';
+  return (b/1024/1024).toFixed(1).replace('.',',') + ' MB';
+}
+const LABELS = {pdf:'PDF',docx:'Documento Word',doc:'Documento Word antigo',xlsx:'Planilha Excel',xls:'Planilha Excel antiga',
+  csv:'Planilha CSV',pptx:'Apresentação PowerPoint',ppt:'Apresentação antiga',odt:'Documento LibreOffice',
+  ods:'Planilha LibreOffice',odp:'Apresentação LibreOffice',epub:'Livro digital',zip:'Arquivo compactado',
+  rtf:'Documento RTF',txt:'Texto',md:'Texto Markdown',json:'Dados JSON',xml:'Dados XML',html:'Página HTML',htm:'Página HTML'};
+
+function notice(title, msg){
+  body.innerHTML = '<div class="notice"><b>'+esc(title)+'</b><br><br>'+msg+'</div>';
+}
+function fail(file, err){
+  const detail = err && err.message ? esc(err.message) : '';
+  notice('Não consegui abrir este arquivo',
+    'Ele pode estar corrompido, incompleto ou protegido de um jeito que o leitor ainda não alcança.' +
+    (detail ? '<br><br><small>Detalhe técnico: '+detail+'</small>' : ''));
+}
+
+/* Remove scripts e atributos perigosos de HTML vindo de documento */
+function sanitize(html){
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script,iframe,object,embed,form,link,meta,base').forEach(el => el.remove());
+  doc.querySelectorAll('*').forEach(el => {
+    [...el.attributes].forEach(a => {
+      const n = a.name.toLowerCase();
+      if(n.startsWith('on') || ((n==='href'||n==='src') && /^\s*javascript:/i.test(a.value))) el.removeAttribute(a.name);
+    });
+  });
+  return doc.body.innerHTML;
+}
+
+/* ---------- PDF ---------- */
+let pdfDoc = null, pdfZoom = 1;
+async function renderPdfPages(){
+  const holder = $('#pdfPages'); if(!holder || !pdfDoc) return;
+  holder.innerHTML = '';
+  const width = Math.min(holder.clientWidth || 520, 900);
+  for(let i=1; i<=pdfDoc.numPages; i++){
+    const page = await pdfDoc.getPage(i);
+    const base = page.getViewport({scale:1});
+    const scale = (width / base.width) * pdfZoom * (window.devicePixelRatio>1 ? 1.5 : 1);
+    const vp = page.getViewport({scale});
+    const fig = document.createElement('figure'); fig.className = 'pdf-page';
+    const canvas = document.createElement('canvas');
+    canvas.width = vp.width; canvas.height = vp.height;
+    canvas.style.width = (vp.width/(window.devicePixelRatio>1?1.5:1)) + 'px';
+    fig.appendChild(canvas);
+    const cap = document.createElement('figcaption');
+    cap.textContent = 'Página ' + i + ' de ' + pdfDoc.numPages;
+    fig.appendChild(cap); holder.appendChild(fig);
+    await page.render({canvasContext: canvas.getContext('2d'), viewport: vp}).promise;
+  }
+}
+async function openPdf(file){
+  if(!window.pdfjsLib) throw new Error('Biblioteca de PDF não carregou.');
+  const data = new Uint8Array(await file.arrayBuffer());
+  const task = pdfjsLib.getDocument({data});
+  task.onPassword = (updatePassword, reason) => {
+    const pwd = prompt(reason === 2 ? 'Senha incorreta. Digite a senha do PDF:' : 'Este PDF tem senha. Digite a senha para abrir:');
+    if(pwd === null){ task.destroy(); notice('PDF protegido por senha','Sem a senha não dá para ler este PDF. Toque em voltar e tente outro arquivo, ou abra de novo informando a senha.'); }
+    else updatePassword(pwd);
+  };
+  pdfDoc = await task.promise;
+  pdfZoom = 1;
+  body.innerHTML =
+    '<div class="toolbar">' +
+      '<button class="tab" id="zoomOut" type="button">− Zoom</button>' +
+      '<button class="tab" id="zoomIn" type="button">+ Zoom</button>' +
+      '<span class="info">'+pdfDoc.numPages+(pdfDoc.numPages===1?' página':' páginas')+'</span>' +
+    '</div><div id="pdfPages"></div>';
+  $('#zoomIn').onclick = () => { pdfZoom = Math.min(3, pdfZoom*1.3); renderPdfPages(); };
+  $('#zoomOut').onclick = () => { pdfZoom = Math.max(.5, pdfZoom/1.3); renderPdfPages(); };
+  await renderPdfPages();
+}
+
+/* ---------- DOCX ---------- */
+async function openDocx(file){
+  if(!window.mammoth) throw new Error('Biblioteca de Word não carregou.');
+  const result = await mammoth.convertToHtml({arrayBuffer: await file.arrayBuffer()});
+  body.innerHTML = '<div class="paper">' + sanitize(result.value || '<p>Documento vazio.</p>') + '</div>';
+}
+
+/* ---------- Planilhas: XLSX, XLS, ODS, CSV ---------- */
+async function openSheet(file){
+  if(!window.XLSX) throw new Error('Biblioteca de planilha não carregou.');
+  const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), {type:'array', cellDates:true});
+  if(!wb.SheetNames.length) throw new Error('Nenhuma aba encontrada na planilha.');
+  body.innerHTML = '<div class="tabs" id="sheetTabs"></div><div class="paper"><div class="table-scroll" id="sheetBody"></div><div class="trunc" id="sheetNote"></div></div>';
+  const tabs = $('#sheetTabs');
+  function show(name){
+    tabs.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.name===name));
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, raw:false, defval:''});
+    const MAXR = 500, MAXC = 40;
+    const view = rows.slice(0, MAXR);
+    let html = '<table>';
+    view.forEach((r,i) => {
+      html += '<tr>' + r.slice(0,MAXC).map(c => (i===0?'<th>':'<td>')+esc(c)+(i===0?'</th>':'</td>')).join('') + '</tr>';
+    });
+    html += '</table>';
+    $('#sheetBody').innerHTML = rows.length ? html : '<p>Aba vazia.</p>';
+    $('#sheetNote').textContent =
+      (rows.length>MAXR ? 'Mostrando as primeiras '+MAXR+' de '+rows.length+' linhas. ' : '') +
+      (rows.some(r=>r.length>MAXC) ? 'Mostrando as primeiras '+MAXC+' colunas.' : '');
+  }
+  wb.SheetNames.forEach(name => {
+    const b = document.createElement('button');
+    b.type='button'; b.className='tab'; b.dataset.name=name; b.textContent=name;
+    b.onclick = () => show(name); tabs.appendChild(b);
+  });
+  show(wb.SheetNames[0]);
+}
+
+/* ---------- Utilidades XML/ZIP ---------- */
+function parseXml(text){ return new DOMParser().parseFromString(text, 'text/xml'); }
+function localName(el){ return el.localName || el.tagName.split(':').pop(); }
+function byLocal(root, name){
+  return [...root.getElementsByTagName('*')].filter(el => localName(el)===name);
+}
+function resolvePath(baseDir, rel){
+  const parts = (baseDir ? baseDir.split('/') : []).concat(rel.split('/'));
+  const out = [];
+  for(const p of parts){ if(p==='..') out.pop(); else if(p && p!=='.') out.push(p); }
+  return out.join('/');
+}
+
+/* ---------- PPTX ---------- */
+async function openPptx(file){
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const slidePaths = Object.keys(zip.files)
+    .filter(p => /^ppt\/slides\/slide\d+\.xml$/.test(p))
+    .sort((a,b) => parseInt(a.match(/(\d+)/)[1]) - parseInt(b.match(/(\d+)/)[1]));
+  if(!slidePaths.length) throw new Error('Nenhum slide encontrado na apresentação.');
+  let html = '';
+  for(let i=0; i<slidePaths.length; i++){
+    const path = slidePaths[i];
+    const xml = parseXml(await zip.file(path).async('string'));
+    const paras = byLocal(xml,'p').filter(p => p.namespaceURI && p.namespaceURI.includes('drawingml') || true);
+    const lines = [];
+    byLocal(xml,'sp').forEach(sp => {
+      const ts = byLocal(sp,'t').map(t => t.textContent).join(' ').trim();
+      if(ts) lines.push(ts);
+    });
+    if(!lines.length){
+      const ts = byLocal(xml,'t').map(t => t.textContent.trim()).filter(Boolean);
+      if(ts.length) lines.push(ts.join(' '));
+    }
+    // imagens do slide, via relacionamentos
+    let imgs = '';
+    const relPath = path.replace('ppt/slides/','ppt/slides/_rels/') + '.rels';
+    if(zip.file(relPath)){
+      const rels = parseXml(await zip.file(relPath).async('string'));
+      for(const rel of byLocal(rels,'Relationship')){
+        const type = rel.getAttribute('Type')||'', target = rel.getAttribute('Target')||'';
+        if(type.endsWith('/image')){
+          const imgPath = resolvePath('ppt/slides', target);
+          const entry = zip.file(imgPath);
+          if(entry){
+            const blob = await entry.async('blob');
+            imgs += '<img alt="" src="'+trackUrl(URL.createObjectURL(blob))+'">';
+          }
+        }
+      }
+    }
+    html += '<div class="slide"><div class="num">SLIDE '+(i+1)+' DE '+slidePaths.length+'</div>' +
+      lines.map((l,j) => j===0 ? '<h2>'+esc(l)+'</h2>' : '<p>'+esc(l)+'</p>').join('') + imgs + '</div>';
+  }
+  body.innerHTML = html;
+}
+
+/* ---------- ODT / ODP ---------- */
+async function openOdf(file, isPresentation){
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const content = zip.file('content.xml');
+  if(!content) throw new Error('Arquivo LibreOffice sem conteúdo legível.');
+  const xml = parseXml(await content.async('string'));
+  async function imgTag(href){
+    const entry = zip.file(href.replace(/^\.\//,''));
+    if(!entry) return '';
+    const blob = await entry.async('blob');
+    return '<img alt="" src="'+trackUrl(URL.createObjectURL(blob))+'">';
+  }
+  if(isPresentation){
+    const pages = byLocal(xml,'page');
+    if(!pages.length) throw new Error('Nenhum slide encontrado na apresentação.');
+    let html = '';
+    for(let i=0;i<pages.length;i++){
+      const lines = byLocal(pages[i],'p').map(p=>p.textContent.trim()).filter(Boolean);
+      let imgs = '';
+      for(const im of byLocal(pages[i],'image')){
+        const href = im.getAttribute('xlink:href') || im.getAttribute('href');
+        if(href) imgs += await imgTag(href);
+      }
+      html += '<div class="slide"><div class="num">SLIDE '+(i+1)+' DE '+pages.length+'</div>' +
+        lines.map((l,j)=> j===0?'<h2>'+esc(l)+'</h2>':'<p>'+esc(l)+'</p>').join('') + imgs + '</div>';
+    }
+    body.innerHTML = html;
+  } else {
+    const blocks = [];
+    const walk = async node => {
+      for(const child of node.children || []){
+        const ln = localName(child);
+        if(ln==='h'){ blocks.push('<h'+Math.min(3,parseInt(child.getAttribute('text:outline-level')||'1'))+'>'+esc(child.textContent)+'</h'+Math.min(3,parseInt(child.getAttribute('text:outline-level')||'1'))+'>'); }
+        else if(ln==='p'){
+          const imgs = byLocal(child,'image');
+          if(child.textContent.trim()) blocks.push('<p>'+esc(child.textContent)+'</p>');
+          for(const im of imgs){
+            const href = im.getAttribute('xlink:href') || im.getAttribute('href');
+            if(href) blocks.push(await imgTag(href));
+          }
+        }
+        else if(ln==='list'){
+          const items = byLocal(child,'list-item').map(li=>'<li>'+esc(li.textContent.trim())+'</li>').join('');
+          if(items) blocks.push('<ul>'+items+'</ul>');
+        }
+        else if(ln==='table'){
+          const rows = byLocal(child,'table-row').map(tr =>
+            '<tr>'+byLocal(tr,'table-cell').map(td=>'<td>'+esc(td.textContent.trim())+'</td>').join('')+'</tr>').join('');
+          if(rows) blocks.push('<div class="table-scroll"><table>'+rows+'</table></div>');
+        }
+        else if(ln==='body' || ln==='text' || ln==='section' || ln==='span') await walk(child);
+      }
+    };
+    const textEl = byLocal(xml,'text')[0] || xml.documentElement;
+    await walk(textEl);
+    body.innerHTML = '<div class="paper">' + (blocks.join('') || '<p>Documento vazio.</p>') + '</div>';
+  }
+}
+
+/* ---------- EPUB ---------- */
+async function openEpub(file){
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const container = zip.file('META-INF/container.xml');
+  if(!container) throw new Error('EPUB sem índice interno.');
+  const cXml = parseXml(await container.async('string'));
+  const rootfile = byLocal(cXml,'rootfile')[0];
+  const opfPath = rootfile && rootfile.getAttribute('full-path');
+  if(!opfPath || !zip.file(opfPath)) throw new Error('EPUB sem arquivo de conteúdo.');
+  const opfDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/')) : '';
+  const opf = parseXml(await zip.file(opfPath).async('string'));
+  const manifest = {};
+  byLocal(opf,'item').forEach(it => { manifest[it.getAttribute('id')] = it.getAttribute('href'); });
+  const spine = byLocal(opf,'itemref').map(r => manifest[r.getAttribute('idref')]).filter(Boolean);
+  if(!spine.length) throw new Error('EPUB sem capítulos.');
+  let html = '';
+  for(const href of spine.slice(0, 60)){
+    const path = resolvePath(opfDir, decodeURIComponent(href));
+    const entry = zip.file(path);
+    if(!entry) continue;
+    const chapterDir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    let chapter = await entry.async('string');
+    const doc = new DOMParser().parseFromString(chapter, 'text/html');
+    for(const img of doc.querySelectorAll('img')){
+      const src = img.getAttribute('src');
+      if(src && !/^(https?:|data:)/i.test(src)){
+        const imgEntry = zip.file(resolvePath(chapterDir, decodeURIComponent(src)));
+        if(imgEntry) img.setAttribute('src', trackUrl(URL.createObjectURL(await imgEntry.async('blob'))));
+        else img.remove();
+      }
+    }
+    html += '<div class="paper" style="margin-bottom:18px">' + sanitize(doc.body.innerHTML) + '</div>';
+  }
+  body.innerHTML = html || '<div class="notice"><b>Livro vazio</b></div>';
+}
+
+/* ---------- ZIP ---------- */
+async function openZip(file){
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const entries = Object.values(zip.files).filter(f => !f.dir);
+  if(!entries.length){ notice('Arquivo compactado vazio','Não há arquivos dentro deste ZIP.'); return; }
+  body.innerHTML = '<div class="toolbar"><span class="info">'+entries.length+(entries.length===1?' arquivo dentro':' arquivos dentro')+'. Toque para abrir.</span></div><div class="zip-list" id="zipList"></div>';
+  const list = $('#zipList');
+  entries.forEach(entry => {
+    const b = document.createElement('button');
+    b.type='button'; b.className='zip-item';
+    const size = entry._data && entry._data.uncompressedSize ? fmtSize(entry._data.uncompressedSize) : '';
+    b.innerHTML = '<b>'+esc(entry.name)+'</b><small>'+size+'</small>';
+    b.onclick = async () => {
+      try{
+        const blob = await entry.async('blob');
+        const inner = new File([blob], entry.name.split('/').pop(), {type: blob.type});
+        stack.push(currentFile);
+        openFile(inner, true);
+      }catch(e){ fail(file, e); }
+    };
+    list.appendChild(b);
+  });
+}
+
+/* ---------- RTF (extração de texto) ---------- */
+function rtfToText(rtf){
+  let out = '', i = 0, depth = 0, skipDepth = -1;
+  const skipGroups = /^(fonttbl|colortbl|stylesheet|info|pict|object|header|footer|footnote|annotation|themedata|colorschememapping|latentstyles|datastore)/;
+  while(i < rtf.length){
+    const c = rtf[i];
+    if(c === '{'){ depth++; i++; continue; }
+    if(c === '}'){ if(depth === skipDepth) skipDepth = -1; depth--; i++; continue; }
+    if(c === '\\'){
+      const m = /^\\([a-zA-Z]+)(-?\d+)? ?/.exec(rtf.slice(i));
+      if(m){
+        const word = m[1];
+        if(skipDepth === -1 && skipGroups.test(word)) skipDepth = depth;
+        if(skipDepth === -1){
+          if(word === 'par' || word === 'line') out += '\n';
+          else if(word === 'tab') out += '\t';
+          else if(word === 'u' && m[2]) out += String.fromCharCode(parseInt(m[2]) & 0xffff);
+        }
+        i += m[0].length; continue;
+      }
+      const hex = /^\\'([0-9a-fA-F]{2})/.exec(rtf.slice(i));
+      if(hex){ if(skipDepth === -1) out += String.fromCharCode(parseInt(hex[1],16)); i += 4; continue; }
+      if(skipDepth === -1 && '\\{} '.includes(rtf[i+1]||'')) out += rtf[i+1];
+      i += 2; continue;
+    }
+    if(skipDepth === -1 && c !== '\r' && c !== '\n') out += c;
+    i++;
+  }
+  return out.replace(/\n{3,}/g,'\n\n').trim();
+}
+
+/* ---------- Texto, Markdown, JSON, XML, HTML ---------- */
+function mdToHtml(md){
+  return md.split(/\n{2,}/).map(block => {
+    const b = block.trim(); if(!b) return '';
+    const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/`(.+?)`/g,'<code>$1</code>');
+    if(/^#{1,6}\s/.test(b)){ const lvl = Math.min(3, b.match(/^#+/)[0].length); return '<h'+lvl+'>'+inline(b.replace(/^#+\s/,''))+'</h'+lvl+'>'; }
+    if(/^[-*]\s/m.test(b)) return '<ul>'+b.split('\n').map(l=>'<li>'+inline(l.replace(/^[-*]\s/,''))+'</li>').join('')+'</ul>';
+    return '<p>'+inline(b).replace(/\n/g,'<br>')+'</p>';
+  }).join('');
+}
+async function openText(file, ext){
+  const text = await file.text();
+  if(ext === 'html' || ext === 'htm'){
+    body.innerHTML = '<div class="paper">' + sanitize(text) + '</div>';
+  } else if(ext === 'md'){
+    body.innerHTML = '<div class="paper">' + mdToHtml(text) + '</div>';
+  } else if(ext === 'json'){
+    let pretty = text;
+    try{ pretty = JSON.stringify(JSON.parse(text), null, 2); }catch(e){}
+    body.innerHTML = '<div class="paper"><pre>'+esc(pretty.slice(0,300000))+'</pre></div>';
+  } else {
+    body.innerHTML = '<div class="paper"><pre>'+esc(text.slice(0,300000))+'</pre></div>';
+  }
+}
+
+/* ---------- Imagem, áudio, vídeo ---------- */
+function openMedia(file, kind){
+  const url = trackUrl(URL.createObjectURL(file));
+  if(kind === 'image'){
+    body.innerHTML = '<div class="paper"><img class="zoomable" alt="" src="'+url+'"></div>';
+    const img = body.querySelector('img');
+    img.onclick = () => img.classList.toggle('zoomed');
+    img.onerror = () => notice('Não consegui mostrar esta imagem','O formato dela pode não ser suportado pelo navegador deste aparelho, como algumas fotos HEIC ou TIFF. Converter para JPG ou PNG resolve.');
+  } else if(kind === 'audio'){
+    body.innerHTML = '<div class="paper"><audio controls src="'+url+'"></audio></div>';
+  } else {
+    body.innerHTML = '<div class="paper"><video controls playsinline src="'+url+'"></video></div>';
+  }
+}
+
+/* ---------- Roteador ---------- */
+async function openFile(file, fromStack){
+  if(!fromStack) stack.length = 0;
+  currentFile = file;
+  releaseUrls(); pdfDoc = null;
+  const ext = extOf(file.name);
+  const type = file.type || '';
+  $('#readerName').textContent = file.name;
+  $('#readerMeta').textContent = (LABELS[ext] || (type.startsWith('image/')?'Imagem':type.startsWith('audio/')?'Áudio':type.startsWith('video/')?'Vídeo':'Arquivo')) + ' · ' + fmtSize(file.size);
+  home.style.display = 'none';
+  reader.style.display = 'block';
+  window.scrollTo(0,0);
+  body.innerHTML = '<div class="loading">Abrindo…</div>';
+  try{
+    if(ext === 'pdf' || type === 'application/pdf') await openPdf(file);
+    else if(ext === 'docx') await openDocx(file);
+    else if(['xlsx','xls','ods','csv'].includes(ext)) await openSheet(file);
+    else if(ext === 'pptx') await openPptx(file);
+    else if(ext === 'odt') await openOdf(file, false);
+    else if(ext === 'odp') await openOdf(file, true);
+    else if(ext === 'epub') await openEpub(file);
+    else if(ext === 'zip') await openZip(file);
+    else if(ext === 'rtf'){
+      const text = rtfToText(await file.text());
+      body.innerHTML = '<div class="paper">' + text.split(/\n{2,}/).map(p=>'<p>'+esc(p).replace(/\n/g,'<br>')+'</p>').join('') + '</div>';
+    }
+    else if(type.startsWith('image/') || ['jpg','jpeg','png','gif','webp','bmp','svg','heic','heif','tif','tiff','avif'].includes(ext)) openMedia(file,'image');
+    else if(type.startsWith('audio/') || ['mp3','wav','ogg','m4a','aac','flac','opus'].includes(ext)) openMedia(file,'audio');
+    else if(type.startsWith('video/') || ['mp4','webm','mov','mkv','avi','3gp'].includes(ext)) openMedia(file,'video');
+    else if(['txt','md','json','xml','html','htm','log','css','js','ts','py','java','c','cpp','sh','yml','yaml','ini','toml'].includes(ext) || type.startsWith('text/')) await openText(file, ext);
+    else if(ext === 'doc' || ext === 'ppt'){
+      notice('Formato antigo do Office',
+        'Este arquivo é do formato binário antigo ('+ext.toUpperCase()+'), de antes de 2007, e o leitor ainda não abre esse tipo. ' +
+        'Se quem enviou puder salvar como '+(ext==='doc'?'DOCX':'PPTX')+', ele abre aqui na hora. Os formatos atuais do Office já funcionam.');
+    }
+    else if(['rar','7z','tar','gz'].includes(ext)){
+      notice('Compactado em outro formato','Por enquanto o leitor abre ZIP. Este arquivo é '+ext.toUpperCase()+', que entra numa próxima versão.');
+    }
+    else{
+      notice('Formato ainda não suportado',
+        'O leitor ainda não sabe abrir arquivos '+(ext?('.'+ext):'sem extensão')+'. ' +
+        'Ele já lê PDF, Word, Excel, PowerPoint, LibreOffice, EPUB, ZIP, RTF, texto, imagem, áudio e vídeo.');
+    }
+  }catch(err){
+    if(err && err.name === 'PasswordException'){
+      notice('PDF protegido por senha','Sem a senha correta não dá para ler este PDF.');
+    } else fail(file, err);
+  }
+}
+
+$('#openBtn').addEventListener('click', () => input.click());
+input.addEventListener('change', () => { if(input.files[0]) openFile(input.files[0]); input.value=''; });
+$('#backBtn').addEventListener('click', () => {
+  if(stack.length){ const prev = stack.pop(); openFile(prev, true); return; }
+  releaseUrls(); pdfDoc = null; currentFile = null;
+  reader.style.display = 'none'; home.style.display = 'block';
+});
+$('#shareBtn').addEventListener('click', async () => {
+  if(currentFile && navigator.canShare && navigator.canShare({files:[currentFile]})){
+    try{ await navigator.share({files:[currentFile], title:currentFile.name}); }catch(e){}
+  }
+});
+window.LeitorUniversal = { openFile };
+</script>
+
+
+<div class="wrap" id="about">
+  <div class="reader-bar">
+    <button class="icon-btn" id="aboutBack" type="button" aria-label="Voltar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+    </button>
+    <div class="reader-title"><b>Sobre o aplicativo</b></div>
+  </div>
+  <div class="about-card">
+    <h2>Leitor Universal</h2>
+    <p>Um aplicativo só para abrir qualquer documento no celular, de forma rápida, limpa e legível.</p>
+    <h3>Por que ele nasceu</h3>
+    <p>A necessidade apareceu na vida real. A gente recebe PDF no WhatsApp, planilha no e-mail, documento, apresentação e foto de papel, e cada arquivo pede um aplicativo diferente. Alguns são pesados, outros abrem torto no celular, e abrir um anexo simples vira uma pequena luta.</p>
+    <p>O Leitor Universal nasceu para acabar com isso: tocou no documento, ele abre. Sem cadastro, sem instalar um programa para cada tipo de arquivo e sem guardar cópia de nada dentro do aplicativo, para não ocupar espaço no celular.</p>
+    <h3>O que ele lê</h3>
+    <p>PDF, Word, planilhas, apresentações, texto, imagens, documentos do LibreOffice, livro digital, arquivos compactados, áudio e vídeo. A cobertura cresce a cada versão, sempre testada com arquivo real.</p>
+    <h3>Privacidade</h3>
+    <p>Seu documento fica onde ele já está. Nada é enviado para servidor e nenhum documento aberto fica salvo no aplicativo.</p>
+    <h3>Criador</h3>
+    <div class="creator">
+      <div class="avatar">G</div>
+      <div>
+        <b>Gabriel da Silva Lira</b>
+        <small>Manaus, Amazonas, Brasil</small><br>
+        <a href="https://github.com/contactgabriellira-lgtm" target="_blank" rel="noopener">github.com/contactgabriellira-lgtm</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const cv=document.getElementById('bgCanvas'); if(!cv) return;
+  const ctx=cv.getContext('2d');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const types=[['PDF','#c1442e'],['DOC','#274156'],['XLS','#1f7a6d'],['PPT','#d97b26'],['IMG','#7d4a6b'],['TXT','#6f6a61'],['ZIP','#a86a12'],['CSV','#2e7d4f'],['EPUB','#5b4a8a'],['ODT','#35618e']];
+  let W=0,H=0,docs=[],pointer={x:-9999,y:-9999,active:false};
+  const rand=(a,b)=>a+Math.random()*(b-a);
+  function resize(){
+    const dpr=Math.min(devicePixelRatio||1,2);
+    W=innerWidth; H=innerHeight;
+    cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  function make(){
+    const count=reduced?10:Math.max(24,Math.min(40,Math.round(W*H/26000)));
+    docs=Array.from({length:count},(_,i)=>{
+      const t=types[i%types.length], depth=rand(.55,1.25);
+      return {x:rand(0,W),y:rand(0,H),vx:rand(-.22,.22),vy:rand(-.34,-.08),r:rand(-.35,.35),vr:rand(-.0035,.0035),
+        s:depth,ext:t[0],color:t[1],phase:rand(0,6.28),spin:0,alpha:rand(.38,.78)};
+    });
+  }
+  function px(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));}
+  function draw(d){
+    const u=4*d.s, w=13*u, h=16*u;
+    ctx.save(); ctx.translate(d.x,d.y); ctx.rotate(d.r+d.spin); ctx.globalAlpha=d.alpha;
+    // sombra pixel
+    px(-w/2+u,-h/2+u,w,h,'rgba(43,33,24,.28)');
+    // folha com canto dobrado, desenhada em blocos
+    px(-w/2,-h/2,w-3*u,h,'#fffaf0');
+    px(-w/2,-h/2+3*u,w,h-3*u,'#fffaf0');
+    px(w/2-3*u,-h/2,3*u,3*u,'#e8dcc0');
+    // contorno
+    px(-w/2,-h/2,w-3*u,u,'#2b2118'); px(-w/2,h/2-u,w,u,'#2b2118');
+    px(-w/2,-h/2,u,h,'#2b2118'); px(w/2-u,-h/2+3*u,u,h-3*u,'#2b2118');
+    px(w/2-3*u,-h/2+2*u,3*u,u,'#2b2118'); px(w/2-3*u,-h/2,u,3*u,'#2b2118');
+    // linhas de texto
+    for(let i=0;i<4;i++) px(-w/2+2*u,-h/2+(3+i*2)*u,(i%2?6:8)*u,u,'rgba(43,33,24,.38)');
+    // etiqueta
+    px(-w/2+u,h/2-4*u,w-2*u,3*u,d.color);
+    ctx.fillStyle='#fffaf0'; ctx.font='700 '+Math.max(8,2.2*u)+'px "Courier New",monospace';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(d.ext,0,h/2-2.45*u);
+    ctx.restore();
+  }
+  let t=0;
+  function frame(){
+    t+=.016; ctx.clearRect(0,0,W,H);
+    for(const d of docs){
+      if(!reduced){
+        d.x+=d.vx+Math.sin(t*1.4+d.phase)*.28;
+        d.y+=d.vy+Math.cos(t*1.1+d.phase)*.18;
+        d.r+=d.vr; d.spin*=.94;
+        const dx=d.x-pointer.x, dy=d.y-pointer.y, dist=Math.hypot(dx,dy);
+        if(pointer.active && dist<150 && dist>1){
+          const f=(150-dist)/150;
+          d.x+=dx/dist*f*7; d.y+=dy/dist*f*7; d.spin+=f*.09*(dx>0?1:-1);
+        }
+        if(d.y<-70){d.y=H+70; d.x=rand(0,W);}
+        if(d.x<-70)d.x=W+70; if(d.x>W+70)d.x=-70;
+      }
+      draw(d);
+    }
+    if(!reduced) requestAnimationFrame(frame);
+  }
+  function setPointer(e){
+    const p=e.touches?e.touches[0]:e; if(!p)return;
+    pointer.x=p.clientX; pointer.y=p.clientY; pointer.active=true;
+  }
+  addEventListener('pointermove',setPointer,{passive:true});
+  addEventListener('pointerdown',setPointer,{passive:true});
+  addEventListener('touchmove',setPointer,{passive:true});
+  addEventListener('pointerup',()=>pointer.active=false,{passive:true});
+  addEventListener('touchend',()=>pointer.active=false,{passive:true});
+  addEventListener('resize',()=>{resize();make(); if(reduced)frame();});
+  resize(); make(); frame();
+})();
+</script>
+
+<script>
+document.getElementById('aboutBtn').addEventListener('click',function(){
+  document.getElementById('home').style.display='none';
+  document.getElementById('about').style.display='block';
+  window.scrollTo(0,0);
+});
+document.getElementById('aboutBack').addEventListener('click',function(){
+  document.getElementById('about').style.display='none';
+  document.getElementById('home').style.display='block';
+});
+</script>
+</body>
+</html>
